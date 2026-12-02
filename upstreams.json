@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "upstreams": [
+    {
+      "id": "muse-tan",
+      "repo": "nyanshiba/muse-tan",
+      "url": "https://github.com/nyanshiba/muse-tan",
+      "branch": "main",
+      "license": "MIT",
+      "description": "Selected connectors and skills from nyanshiba/muse-tan: browser-free X thread/article reconstruction and Instagram carousel media extraction.",
+      "tracked_paths": [
+        "workspace/custom-connectors/custom.x_thread/CONNECTOR.md",
+        "workspace/custom-connectors/custom.x_thread/bin/x_thread.py",
+        "workspace/custom-connectors/custom.instagram_media/CONNECTOR.md",
+        "workspace/custom-connectors/custom.instagram_media/bin/instagram_media.py",
+        "workspace/custom-skills/x_post_fetch/SKILL.md",
+        "workspace/custom-skills/instagram_collection_media/SKILL.md"
+      ],
+      "watch_dirs": [
+        "workspace/custom-connectors",
+        "workspace/custom-skills"
+      ],
+      "integrated_into": [
+        "src/super_crawl/adapters/x_thread.py",
+        "src/super_crawl/adapters/x_twitter.py",
+        "src/super_crawl/adapters/instagram.py"
+      ],
+      "integrated_features": [
+        "Browser-free X thread reconstruction (up-walk to root, down-walk candidate probing, ancestor/reply/quote split)",
+        "Long-form Note Tweet full-text recovery and X Article Draft.js block + code-block splicing + t.co expansion",
+        "Instagram anonymous /embed/captioned/ edge_sidecar_to_children carousel multi-media extraction and og:image fallback"
+      ]
+    }
+  ]
+}

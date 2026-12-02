@@ -13,6 +13,12 @@ import feedparser
 from bs4 import BeautifulSoup
 
 from super_crawl.adapters.base import AdapterContext, strip_html
+from super_crawl.adapters.x_thread import (
+    expand_tco_links,
+    extract_links_from_syndication,
+    fetch_x_thread,
+    parse_x_status_target,
+)
 from super_crawl.models import (
     AuthorInfo,
     ErrorCode,
@@ -30,7 +36,7 @@ if TYPE_CHECKING:
     from super_crawl.cache import CacheStore
 
 STATUS_RE = re.compile(
-    r"https?://(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)/"
+    r"https?://(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)/"
     r"(?:i/web/|i/|(?P<user>[A-Za-z0-9_]+)/)status(?:es)?/(?P<id>\d+)"
 )
 PROFILE_RE = re.compile(
@@ -154,12 +160,19 @@ def parse_cdn_syndication_tweet(
     handle = user.get("screen_name")
     tid = str(payload.get("id_str") or "")
     note = payload.get("note_tweet") or {}
-    text = str(note.get("text") or payload.get("text") or "")
+    article = payload.get("article") or {}
+    raw_text = str(note.get("text") or payload.get("text") or "")
+    text = expand_tco_links(raw_text, extract_links_from_syndication(payload))
+    if isinstance(article, dict) and article.get("title") and article.get("preview_text"):
+        art_block = f"# {article['title']}\n\n{article['preview_text']}".strip()
+        if art_block not in text:
+            text = f"{text}\n\n{art_block}".strip()
 
     quoted = payload.get("quoted_tweet")
     if isinstance(quoted, dict) and quoted.get("text"):
         q_handle = (quoted.get("user") or {}).get("screen_name") or "unknown"
-        text = f"{text}\n\n[Quoted @{q_handle}]: {quoted.get('text')}".strip()
+        q_text = expand_tco_links(str(quoted.get("text")), extract_links_from_syndication(quoted))
+        text = f"{text}\n\n[Quoted @{q_handle}]: {q_text}".strip()
 
     media: list[MediaItem] = []
     for photo in payload.get("photos") or []:
@@ -171,11 +184,18 @@ def parse_cdn_syndication_tweet(
             if not any(m.url == url for m in media):
                 media.append(MediaItem(kind=str(md.get("type") or "image"), url=url))
 
+    extra: dict[str, Any] = {}
+    if payload.get("in_reply_to_status_id_str"):
+        extra["replying_to_status"] = str(payload["in_reply_to_status_id_str"])
+    if isinstance(article, dict) and article.get("title"):
+        extra["is_article"] = True
+
     return IntelItem(
         platform=Platform.X,
-        kind="post",
+        kind="article" if isinstance(article, dict) and article.get("title") else "post",
         id=tid or None,
         url=f"https://x.com/{handle or 'i'}/status/{tid}" if tid else "https://x.com",
+        title=article.get("title") if isinstance(article, dict) else None,
         text=text,
         author=AuthorInfo(
             name=user.get("name"),
@@ -191,6 +211,7 @@ def parse_cdn_syndication_tweet(
         ),
         media=media,
         strategy_used=strategy,
+        extra=extra,
     )
 
 
@@ -316,11 +337,20 @@ def parse_nitter_rss(xml_text: str, strategy: str = "nitter_rss") -> list[IntelI
     return items
 
 
-async def fetch_x_url(ctx: AdapterContext, url: str, limit: int = 20) -> ScrapeResult:
-    """Fetch a single X post or user profile/timeline without login."""
-    if m := STATUS_RE.search(url):
-        user = m.group("user") or "i"
-        tweet_id = m.group("id")
+async def fetch_x_url(
+    ctx: AdapterContext,
+    url: str,
+    limit: int = 20,
+    *,
+    thread: bool = False,
+    include_replies: bool = False,
+) -> ScrapeResult:
+    """Fetch a single X post, reconstructed thread, or user profile/timeline without login."""
+    if thread and parse_x_status_target(url):
+        return await fetch_x_thread(ctx, url, include_replies=include_replies, limit=limit)
+
+    if target := parse_x_status_target(url):
+        user, tweet_id = target
         return await fetch_x_status(ctx, user, tweet_id, original_url=url)
 
     if m := PROFILE_RE.search(url):

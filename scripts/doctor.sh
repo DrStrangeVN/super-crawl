@@ -21,12 +21,16 @@ for link in \
 done
 
 echo "Checking super-crawl binaries:"
-for bin in super-crawl super-crawl-mcp super-crawl-doctor super-crawl-update; do
+for bin in super-crawl super-crawl-mcp super-crawl-doctor super-crawl-update super-crawl-upstreams; do
   if [ -x "$REAL_HOME/.local/bin/$bin" ]; then
     echo "  OK  $REAL_HOME/.local/bin/$bin"
   else
     echo "  MISS $REAL_HOME/.local/bin/$bin"
   fi
 done
+
+if [ -f "$REAL_HOME/.local/bin/super-crawl-upstreams" ]; then
+  "$REAL_HOME/.local/bin/super-crawl-upstreams" --validate
+fi
 
 "$REAL_HOME/.local/bin/super-crawl" doctor

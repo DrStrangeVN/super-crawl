@@ -46,6 +46,7 @@ from super_crawl.adapters.tiktok import (
     is_tiktok_url,
 )
 from super_crawl.adapters.web import extract_structured_url, fetch_web_url
+from super_crawl.adapters.x_thread import fetch_x_thread as _fetch_x_thread_adapter
 from super_crawl.adapters.x_twitter import fetch_x_profile, fetch_x_url
 from super_crawl.adapters.youtube import fetch_youtube_url
 from super_crawl.cache import CacheStore
@@ -72,7 +73,15 @@ def detect_platform(url: str) -> Platform:
     path = parsed.path.lower()
 
     if any(
-        d in host for d in ("x.com", "twitter.com", "fxtwitter.com", "vxtwitter.com", "fixupx.com")
+        d in host
+        for d in (
+            "x.com",
+            "twitter.com",
+            "fxtwitter.com",
+            "vxtwitter.com",
+            "fixupx.com",
+            "publish.twitter.com",
+        )
     ):
         return Platform.X
     if "facebook.com" in host or "fb.com" in host or "fb.watch" in host:
@@ -185,9 +194,15 @@ class OmniClient:
         limit: int = 20,
         use_cache: bool = True,
         prefer_jina: bool = False,
+        thread: bool = False,
+        include_replies: bool = False,
     ) -> ScrapeResult:
         """Auto-detect platform from URL and extract normalized intel without login."""
-        key = CacheStore.make_key("fetch", url, {"limit": limit, "prefer_jina": prefer_jina})
+        key_opts: dict[str, Any] = {"limit": limit, "prefer_jina": prefer_jina}
+        if thread:
+            key_opts["thread"] = True
+            key_opts["include_replies"] = include_replies
+        key = CacheStore.make_key("fetch", url, key_opts)
         if use_cache and (cached := self.cache.get(key)):
             res = ScrapeResult.model_validate(cached)
             res.cached = True
@@ -201,7 +216,13 @@ class OmniClient:
 
         platform = detect_platform(target_url)
         if platform == Platform.X:
-            res = await fetch_x_url(self.ctx, target_url, limit=limit)
+            res = await fetch_x_url(
+                self.ctx,
+                target_url,
+                limit=limit,
+                thread=thread,
+                include_replies=include_replies,
+            )
         elif platform == Platform.FACEBOOK:
             res = await fetch_facebook_url(self.ctx, target_url, limit=limit)
         elif platform == Platform.REDDIT:
@@ -561,6 +582,35 @@ class OmniClient:
             return res
         res = await fetch_rss_url(self.ctx, url, limit=limit)
         self._cache_and_archive(key, url, res, use_cache=use_cache)
+        return res
+
+    async def fetch_x_thread(
+        self,
+        url_or_id: str,
+        *,
+        max_hops: int = 12,
+        include_replies: bool = False,
+        limit: int = 50,
+        use_cache: bool = True,
+    ) -> ScrapeResult:
+        """Reconstruct a full X author thread, Note Tweet, or X Article without login."""
+        key = CacheStore.make_key(
+            "x_thread",
+            url_or_id,
+            {"max_hops": max_hops, "include_replies": include_replies, "limit": limit},
+        )
+        if use_cache and (cached := self.cache.get(key)):
+            res = ScrapeResult.model_validate(cached)
+            res.cached = True
+            return res
+        res = await _fetch_x_thread_adapter(
+            self.ctx,
+            url_or_id,
+            max_hops=max_hops,
+            include_replies=include_replies,
+            limit=limit,
+        )
+        self._cache_and_archive(key, url_or_id, res, use_cache=use_cache)
         return res
 
     async def osint(self, username: str) -> OsintReport:

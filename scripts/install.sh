@@ -79,4 +79,10 @@ exec bash "$REPO_DIR/scripts/update.sh" "\$@"
 EOF
 chmod +x "$REAL_HOME/.local/bin/super-crawl-update"
 
+cat >"$REAL_HOME/.local/bin/super-crawl-upstreams" <<EOF
+#!/usr/bin/env bash
+exec python3 "$REPO_DIR/scripts/sync_upstreams.py" "\$@"
+EOF
+chmod +x "$REAL_HOME/.local/bin/super-crawl-upstreams"
+
 echo "Installed super-crawl CLI/MCP, skill links, and helpers into $REAL_HOME/.local/bin"

@@ -69,12 +69,62 @@ def fetch(
     prefer_jina: bool = typer.Option(
         False, "--jina", help="Prefer r.jina.ai Markdown reader first for web URLs."
     ),
+    thread: bool = typer.Option(
+        False,
+        "--thread",
+        help="For X URLs, reconstruct the full author thread, Note Tweet, or X Article.",
+    ),
+    include_replies: bool = typer.Option(
+        False,
+        "--include-replies",
+        help="When --thread is set, also include replies from other authors.",
+    ),
     no_cache: bool = typer.Option(False, "--no-cache", help="Bypass local SQLite cache."),
 ) -> None:
     """Fetch a post, repo, profile, channel, feed, or web page without login."""
     client = OmniClient()
     res = asyncio.run(
-        client.fetch(url, limit=limit, use_cache=not no_cache, prefer_jina=prefer_jina)
+        client.fetch(
+            url,
+            limit=limit,
+            use_cache=not no_cache,
+            prefer_jina=prefer_jina,
+            thread=thread,
+            include_replies=include_replies,
+        )
+    )
+    _emit_scrape(res.model_dump_json(indent=2), res.to_markdown(), res.items, fmt, out)
+    if not res.ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def thread(
+    url_or_id: str = typer.Argument(
+        ...,
+        help="X status URL (x.com, fxtwitter, vxtwitter, publish.twitter.com/oembed) or numeric ID.",
+    ),
+    include_replies: bool = typer.Option(
+        False, "--include-replies", help="Include replies by other authors alongside thread posts."
+    ),
+    max_hops: int = typer.Option(
+        12, "--max-hops", min=1, max=25, help="Max down-walk hops along the author self-chain."
+    ),
+    limit: int = typer.Option(50, "--limit", "-n", min=1, max=100, help="Max items to return."),
+    fmt: OutputFormat = typer.Option(OutputFormat.JSON, "--format", "-f"),
+    out: Path | None = typer.Option(None, "--out", "-o"),
+    no_cache: bool = typer.Option(False, "--no-cache"),
+) -> None:
+    """Reconstruct a full X author thread, Note Tweet, or X Article without login or browser."""
+    client = OmniClient()
+    res = asyncio.run(
+        client.fetch_x_thread(
+            url_or_id,
+            max_hops=max_hops,
+            include_replies=include_replies,
+            limit=limit,
+            use_cache=not no_cache,
+        )
     )
     _emit_scrape(res.model_dump_json(indent=2), res.to_markdown(), res.items, fmt, out)
     if not res.ok:

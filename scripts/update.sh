@@ -3,6 +3,15 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+UPSTREAM_MODE="check"
+
+for arg in "$@"; do
+  case "$arg" in
+    --sync-upstreams) UPSTREAM_MODE="sync" ;;
+    --check-upstreams) UPSTREAM_MODE="check" ;;
+    --skip-upstreams) UPSTREAM_MODE="skip" ;;
+  esac
+done
 
 if [ -d "$REPO_DIR/.git" ]; then
   if [ -z "$(git -C "$REPO_DIR" status --porcelain)" ]; then
@@ -12,6 +21,14 @@ if [ -d "$REPO_DIR/.git" ]; then
     fi
   else
     echo "WARN: $REPO_DIR has local changes; skipping git pull"
+  fi
+fi
+
+if [ -f "$REPO_DIR/scripts/sync_upstreams.py" ]; then
+  if [ "$UPSTREAM_MODE" = "sync" ]; then
+    python3 "$REPO_DIR/scripts/sync_upstreams.py" --sync
+  elif [ "$UPSTREAM_MODE" = "check" ]; then
+    python3 "$REPO_DIR/scripts/sync_upstreams.py" --check || true
   fi
 fi
 

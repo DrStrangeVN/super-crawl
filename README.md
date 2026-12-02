@@ -3,10 +3,10 @@
 **Zero-login-first multi-platform social & web intelligence engine (`v0.7.0`, 26 platforms / 27 search sources / 22-platform OSINT)** built cleanly alongside `super-video` and `super-rea` for **Antigravity**, **Codex**, **Muse (local & online)**, **Claude Code**, **Cursor**, and standalone Python/CLI workflows.
 
 Synthesizes proven zero-login extraction patterns from `FxEmbed`, `twitter-cli`, `twscrape`, `yt-dlp`, `OpenCLI`, `TikTokApi`, `r.jina.ai`, Internet Archive `Wayback Machine`, `trafilatura`, `feedparser`, `ddgs`, and public creator/tech APIs:
-- **Social & Creator Channels**: X, TikTok, Threads (`threads.com` SSR JSON), Instagram (`/embed/captioned/` + `yt-dlp`), Substack (`/api/v1/archive` & `/api/v1/posts`), Medium (RSS + Jina + Wayback), LinkedIn (JSON-LD + guest jobs), Bilibili (`/popular` + `yt-dlp`), Bluesky, Telegram, Reddit, Facebook, YouTube, Mastodon.
+- **Social & Creator Channels**: X (single post, full self-thread + Note Tweet + X Article code-block reconstruction), TikTok, Threads (`threads.com` SSR JSON), Instagram (`/embed/captioned/` multi-slide carousel + `yt-dlp` + `og:image` fallback), Substack (`/api/v1/archive` & `/api/v1/posts`), Medium (RSS + Jina + Wayback), LinkedIn (JSON-LD + guest jobs), Bilibili (`/popular` + `yt-dlp`), Bluesky, Telegram, Reddit, Facebook, YouTube, Mastodon.
 - **Tech, AI, Dev & Knowledge Channels**: Hugging Face (`/api/daily_papers`, `/api/models`, datasets, spaces), Dev.to (`/api/articles` + full markdown), Stack Overflow / Stack Exchange v2.3, Lobste.rs, Lemmy v3, Podcasts (iTunes/Apple directory + RSS links), PyPI & npm registries, GitHub, Wikipedia, arXiv.
-- **Resilient Web, `llms.txt` Mapping & 22-Platform OSINT**: `curl_cffi` + `trafilatura` -> `r.jina.ai` Markdown reader -> **Wayback Machine** 3rd-tier fallback; `map_site` parses `/llms.txt` & `/llms-full.txt` alongside `robots.txt` & `sitemap.xml`; `osint` checks 22 platforms concurrently.
-- **4 interfaces out of the box**: CLI (`super-crawl`), 16-tool MCP Server (`super-crawl-mcp` via `stdio` / `streamable-http` / `sse`), Python SDK (`from super_crawl import SuperCrawlClient` / `OmniClient`), and `/super-crawl` Skill.
+- **Resilient Web, `llms.txt` Mapping, 22-Platform OSINT & Upstream Watch**: `curl_cffi` + `trafilatura` -> `r.jina.ai` Markdown reader -> **Wayback Machine** 3rd-tier fallback; `map_site` parses `/llms.txt` & `/llms-full.txt` alongside `robots.txt` & `sitemap.xml`; `osint` checks 22 platforms concurrently; `upstreams.json` + `UPSTREAM-WATCH.md` + `super-crawl-upstreams` track upstream connector/skill updates (such as `nyanshiba/muse-tan`).
+- **4 interfaces out of the box**: CLI (`super-crawl`), 17-tool MCP Server (`super-crawl-mcp` via `stdio` / `streamable-http` / `sse`), Python SDK (`from super_crawl import SuperCrawlClient` / `OmniClient`), and `/super-crawl` Skill.
 
 ## Quick Install (macOS / Shared Agents)
 
@@ -18,13 +18,16 @@ cd super-crawl
 
 `install.sh` symlinks `skills/super-crawl` into `~/.agents/skills/super-crawl`, `~/.gemini/config/skills/super-crawl`, `~/.claude/skills/super-crawl`, and `~/.codex/skills/super-crawl` (unlinking stale `omnisift` skill symlinks), installs the editable `super-crawl[captcha-local,tiktok-api]` binaries (`super-crawl`, `super-crawl-mcp`, plus legacy aliases `omnisift`, `omnisift-mcp`), and installs helper commands in `~/.local/bin/`:
 - `super-crawl-doctor`
-- `super-crawl-update`
+- `super-crawl-update` (`--check-upstreams` / `--sync-upstreams`)
+- `super-crawl-upstreams` (`--check` / `--sync` / `--validate`)
 
 ## CLI Quick Reference
 
 ```bash
-# Single posts & shortlinks (zero login)
+# Single posts, full X threads/articles & shortlinks (zero login)
 super-crawl fetch "https://x.com/nhutqui2309/status/2122510785717162216" --format markdown
+super-crawl thread "https://x.com/nhutqui2309/status/2122510785717162216" --format markdown
+super-crawl fetch "https://x.com/nhutqui2309/status/2122510785717162216" --thread --include-replies --format json
 super-crawl fetch "https://www.tiktok.com/@tiktok/video/7710348513128828191" --format json
 super-crawl fetch "https://www.threads.com/@zuck/post/CuW6-7Ky_fR" --format markdown
 
@@ -55,7 +58,7 @@ super-crawl-doctor
 Run `super-crawl mcp-config --client all` to print copy-paste configs. Local MCP stdio uses:
 - Server name: `super-crawl`
 - Command: `/Users/steven/.local/bin/super-crawl-mcp --transport stdio`
-- MCP tools (16): `super_crawl_fetch`, `super_crawl_fetch_batch`, `super_crawl_comments`, `super_crawl_profile`, `super_crawl_search`, `super_crawl_research`, `super_crawl_watchlist_manage`, `super_crawl_watchlist_run`, `super_crawl_map`, `super_crawl_crawl`, `super_crawl_extract`, `super_crawl_feed`, `super_crawl_osint`, `super_crawl_archive_search`, `super_crawl_health`, `super_crawl_status`.
+- MCP tools (17): `super_crawl_fetch`, `super_crawl_thread`, `super_crawl_fetch_batch`, `super_crawl_comments`, `super_crawl_profile`, `super_crawl_search`, `super_crawl_research`, `super_crawl_watchlist_manage`, `super_crawl_watchlist_run`, `super_crawl_map`, `super_crawl_crawl`, `super_crawl_extract`, `super_crawl_feed`, `super_crawl_osint`, `super_crawl_archive_search`, `super_crawl_health`, `super_crawl_status`.
 
 Zero-install cloud execution (Muse Online):
 ```bash

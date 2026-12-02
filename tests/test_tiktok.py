@@ -1406,7 +1406,7 @@ async def test_v043_muse_config_and_status_fields(monkeypatch: pytest.MonkeyPatc
     status_json = json.loads(await super_crawl_status())
     assert status_json["name"] == "super-crawl"
     assert status_json["version"] == "0.7.0"
-    assert status_json["tools_count"] == 16
+    assert status_json["tools_count"] == 17
     assert status_json["mode"] == "local-bridge"
     assert status_json["tiktok"]["opencli_bridge_connected"] is True
 

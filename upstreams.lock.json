@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-02T16:17:46.809747+00:00",
+  "upstreams": {
+    "muse-tan": {
+      "repo": "nyanshiba/muse-tan",
+      "branch": "main",
+      "commit_sha": "d933b691d4555c32b594f914236bef70e7cd9c0e",
+      "short_sha": "d933b69",
+      "commit_date": "2026-11-30T01:47:23+09:00",
+      "commit_subject": "Add ip-trace-table paper: Muse no network shiyou \u2014 measured egress for shell, fetch and browser by execution context",
+      "mirrored_files": [
+        "workspace/custom-connectors/custom.x_thread/CONNECTOR.md",
+        "workspace/custom-connectors/custom.x_thread/bin/x_thread.py",
+        "workspace/custom-connectors/custom.instagram_media/CONNECTOR.md",
+        "workspace/custom-connectors/custom.instagram_media/bin/instagram_media.py",
+        "workspace/custom-skills/x_post_fetch/SKILL.md",
+        "workspace/custom-skills/instagram_collection_media/SKILL.md"
+      ],
+      "missing_tracked_files": [],
+      "discovered_watch_modules": {
+        "workspace/custom-connectors": [
+          "workspace/custom-connectors/custom.instagram_media",
+          "workspace/custom-connectors/custom.milestone-star",
+          "workspace/custom-connectors/custom.x_thread"
+        ],
+        "workspace/custom-skills": [
+          "workspace/custom-skills/instagram_collection_media",
+          "workspace/custom-skills/ios_pdf_reading",
+          "workspace/custom-skills/muse_mail_watcher",
+          "workspace/custom-skills/opencode_delegation",
+          "workspace/custom-skills/pending_box",
+          "workspace/custom-skills/space_live_data",
+          "workspace/custom-skills/x_post_fetch"
+        ]
+      },
+      "untracked_modules": [
+        "workspace/custom-connectors/custom.milestone-star",
+        "workspace/custom-skills/ios_pdf_reading",
+        "workspace/custom-skills/muse_mail_watcher",
+        "workspace/custom-skills/opencode_delegation",
+        "workspace/custom-skills/pending_box",
+        "workspace/custom-skills/space_live_data"
+      ]
+    }
+  }
+}

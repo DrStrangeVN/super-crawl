@@ -1,4 +1,4 @@
-"""MCP Server for super-crawl (16 tools; Antigravity, Codex, Muse, Claude Code, Cursor, HTTP)."""
+"""MCP Server for super-crawl (17 tools; Antigravity, Codex, Muse, Claude Code, Cursor, HTTP)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ mcp = MCPServer(
     "super_crawl_mcp",
     instructions=(
         "Zero-login-first social & web intelligence engine (super-crawl). "
-        "Use super_crawl_fetch for single URLs, super_crawl_fetch_batch for concurrent URLs, "
+        "Use super_crawl_fetch for single URLs, super_crawl_thread for full X threads/Notes/Articles, "
+        "super_crawl_fetch_batch for concurrent URLs, "
         "super_crawl_search for multi-source search, super_crawl_research for deep briefings, "
         "super_crawl_watchlist_manage / super_crawl_watchlist_run for timezone-filtered watchlists, "
         "super_crawl_map/super_crawl_crawl/super_crawl_extract for sites, super_crawl_osint for username recon, "
@@ -69,6 +70,34 @@ class FetchInput(BaseModel):
         default=False,
         description="Prefer r.jina.ai Markdown reader first on general web pages.",
     )
+    thread: bool = Field(
+        default=False,
+        description="For X URLs, reconstruct full author thread, Note Tweet, and X Article.",
+    )
+    include_replies: bool = Field(
+        default=False,
+        description="When thread=True, also include replies from other authors.",
+    )
+    response_format: OutputFormat = Field(default=OutputFormat.MARKDOWN)
+    use_cache: bool = Field(default=True)
+
+
+class ThreadInput(BaseModel):
+    """Input parameters for super_crawl_thread."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    url_or_id: str = Field(
+        ...,
+        description="X status URL (x.com, fxtwitter, vxtwitter, oembed) or bare numeric tweet ID.",
+        min_length=5,
+    )
+    include_replies: bool = Field(
+        default=False,
+        description="Include replies from other authors in addition to the author's thread.",
+    )
+    max_hops: int = Field(default=12, ge=1, le=25)
+    limit: int = Field(default=50, ge=1, le=100)
     response_format: OutputFormat = Field(default=OutputFormat.MARKDOWN)
     use_cache: bool = Field(default=True)
 
@@ -415,6 +444,26 @@ async def super_crawl_fetch(params: FetchInput) -> str:
         limit=params.limit,
         use_cache=params.use_cache,
         prefer_jina=params.prefer_jina,
+        thread=params.thread,
+        include_replies=params.include_replies,
+    )
+    return (
+        res.model_dump_json(indent=2)
+        if params.response_format == OutputFormat.JSON
+        else res.to_markdown()
+    )
+
+
+@mcp.tool(name="super_crawl_thread", annotations=READ_ONLY_EXTERNAL)
+async def super_crawl_thread(params: ThreadInput) -> str:
+    """Reconstruct a full X author thread, Note Tweet, or X Article with expanded links without login."""
+    client = OmniClient()
+    res = await client.fetch_x_thread(
+        params.url_or_id,
+        max_hops=params.max_hops,
+        include_replies=params.include_replies,
+        limit=params.limit,
+        use_cache=params.use_cache,
     )
     return (
         res.model_dump_json(indent=2)
@@ -683,7 +732,7 @@ async def super_crawl_status() -> str:
         {
             "name": "super-crawl",
             "version": "0.7.0",
-            "tools_count": 16,
+            "tools_count": 17,
             "supported_platforms_count": len(Platform) - 2,
             "searchable_sources_count": 27,
             "mode": "local-bridge" if bridge_ready else "cloud-zero-login",

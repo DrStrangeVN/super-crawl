@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html as html_mod
 import json
 import re
 import shutil
@@ -24,11 +25,70 @@ from super_crawl.models import (
     ScrapeResult,
 )
 
-_IG_CODE_RE = re.compile(r"/(?:p|reel|tv)/(?P<code>[A-Za-z0-9_-]+)")
+_IG_CODE_RE = re.compile(r"/(?:p|reel|reels|tv)/(?P<code>[A-Za-z0-9_-]+)")
+_IG_DISPLAY_URL_RE = re.compile(
+    r'(?:\\)?"display_url(?:\\)?":(?:\\)?"(https:[^"]+?)\\"|(?:\\)?"display_url(?:\\)?":(?:\\)?"(https:[^"]+)"'
+)
+_IG_FIELD_ID_RE = re.compile(r'(?:\\)?"id(?:\\)?":(?:\\)?"(\d+)(?:\\)?"')
+_IG_FIELD_SC_RE = re.compile(r'(?:\\)?"shortcode(?:\\)?":(?:\\)?"([^\\"]+)(?:\\)?"')
+_IG_FIELD_VIDEO_RE = re.compile(r'(?:\\)?"is_video(?:\\)?":(true|false)')
+
+
+def decode_instagram_embed_url(raw: str) -> str:
+    """Decode multiply-escaped CDN URLs embedded inside Instagram JS strings."""
+    return (
+        raw.replace("\\\\/", "/").replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&")
+    )
+
+
+def extract_instagram_embed_media(html: str) -> list[dict[str, Any]]:
+    """Extract ordered carousel slides from `edge_sidecar_to_children`, or single embed media.
+
+    Adapted from `nyanshiba/muse-tan` (`custom.instagram_media`, MIT).
+    """
+    idx = html.find("edge_sidecar_to_children")
+    if idx >= 0:
+        seg = html[idx:]
+        children: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        prev_end = 0
+        for m in _IG_DISPLAY_URL_RE.finditer(seg):
+            raw_url = (m.group(1) or m.group(2) or "").rstrip("\\")
+            url = decode_instagram_embed_url(raw_url)
+            if not url or url in seen:
+                continue
+            seen.add(url)
+            chunk = seg[prev_end : m.start()]
+            prev_end = m.end()
+            ids = _IG_FIELD_ID_RE.findall(chunk)
+            scs = _IG_FIELD_SC_RE.findall(chunk)
+            vids = _IG_FIELD_VIDEO_RE.findall(chunk)
+            children.append(
+                {
+                    "media_id": ids[-1] if ids else None,
+                    "child_shortcode": scs[-1] if scs else None,
+                    "is_video": (vids[-1] == "true") if vids else False,
+                    "url": url,
+                }
+            )
+        if children:
+            return children
+
+    soup = BeautifulSoup(html, "lxml")
+    if (img := soup.select_one("img.EmbeddedMediaImage")) and (src := img.get("src")):
+        return [
+            {
+                "media_id": None,
+                "child_shortcode": None,
+                "is_video": False,
+                "url": html_mod.unescape(str(src)),
+            }
+        ]
+    return []
 
 
 def parse_instagram_embed_html(html: str, url: str) -> IntelItem | None:
-    """Extract caption, author, media, and engagement from Instagram `/embed/captioned/` HTML."""
+    """Extract caption, author, carousel/single media, and engagement from `/embed/captioned/`."""
     soup = BeautifulSoup(html, "lxml")
     body_lower = html[:8000].lower()
     if "page isn't available" in body_lower or "content isn't available" in body_lower:
@@ -51,22 +111,34 @@ def parse_instagram_embed_html(html: str, url: str) -> IntelItem | None:
         if digits:
             likes = int(digits)
 
-    media: list[MediaItem] = []
-    if (img := soup.select_one("img.EmbeddedMediaImage")) and (src := img.get("src")):
-        media.append(MediaItem(kind="image", url=str(src)))
+    extracted = extract_instagram_embed_media(html)
+    media = [
+        MediaItem(kind="video" if entry["is_video"] else "image", url=str(entry["url"]))
+        for entry in extracted
+    ]
 
     if not caption_text and not handle and not media:
         return None
+
+    extra: dict[str, Any] = {}
+    if len(media) > 1:
+        extra["carousel_count"] = len(media)
+    shortcodes = [e["child_shortcode"] for e in extracted if e.get("child_shortcode")]
+    media_ids = [e["media_id"] for e in extracted if e.get("media_id")]
+    if shortcodes:
+        extra["child_shortcodes"] = shortcodes
+    if media_ids:
+        extra["media_ids"] = media_ids
 
     m = _IG_CODE_RE.search(url)
     code = m.group("code") if m else None
     clean_url = url.split("?")[0].replace("/embed/captioned/", "/").rstrip("/") + "/"
     return IntelItem(
         platform=Platform.INSTAGRAM,
-        kind="video" if "/reel/" in url else "post",
+        kind="video" if ("/reel/" in url or "/reels/" in url) else "post",
         id=code,
         url=clean_url,
-        text=caption_text or f"Instagram post by @{handle}" if handle else "",
+        text=caption_text or (f"Instagram post by @{handle}" if handle else ""),
         author=AuthorInfo(
             handle=handle,
             url=f"https://www.instagram.com/{handle}/" if handle else None,
@@ -76,6 +148,7 @@ def parse_instagram_embed_html(html: str, url: str) -> IntelItem | None:
         metrics=MetricsInfo(likes=likes),
         media=media,
         strategy_used="instagram_embed",
+        extra=extra,
     )
 
 
@@ -170,21 +243,25 @@ async def fetch_instagram_url(ctx: AdapterContext, url: str, *, limit: int = 10)
             meta = extract_meta_tags(resp.text)
             title = meta.get("og:title") or meta.get("title") or ""
             desc = meta.get("og:description") or meta.get("description") or ""
+            og_image_raw = meta.get("og:image") or ""
+            og_image = html_mod.unescape(og_image_raw) if og_image_raw else ""
             handle_m = re.match(r"^/?([A-Za-z0-9._]+)/?$", parsed.path)
             handle = handle_m.group(1) if handle_m else None
-            if desc and "login" not in title.lower()[:15]:
+            is_login_wall = "login" in title.lower()[:15]
+            if not is_login_wall and (desc or og_image):
                 prof = (
                     ProfileInfo(
                         platform=Platform.INSTAGRAM,
                         handle=handle,
                         display_name=title.split("•")[0].strip() or None,
                         url=f"https://www.instagram.com/{handle}/",
-                        bio=desc,
+                        bio=desc or None,
                         strategy_used="instagram_og_meta",
                     )
                     if handle
                     else None
                 )
+                og_media = [MediaItem(kind="image", url=og_image)] if og_image else []
                 return ScrapeResult(
                     ok=True,
                     platform=Platform.INSTAGRAM,
@@ -196,13 +273,16 @@ async def fetch_instagram_url(ctx: AdapterContext, url: str, *, limit: int = 10)
                             id=code_m.group("code") if code_m else None,
                             url=resp.url,
                             title=title or None,
-                            text=desc,
+                            text=desc or title or f"Instagram media ({url})",
                             author=AuthorInfo(handle=handle) if handle else None,
+                            media=og_media,
                             strategy_used="instagram_og_meta",
+                            extra={"og_fallback": True} if og_image else {},
                         )
                     ],
                     profile=prof,
                     strategy_used="instagram_og_meta",
+                    degraded=bool(og_image and not desc),
                 )
     except Exception:
         pass

@@ -9,8 +9,8 @@ Use `/super-crawl` whenever you need public posts, short videos, comments, timel
 
 ## Preferred Invocation
 
-1. **If `super-crawl` MCP tools are connected (16 tools)**, prefer them directly:
-   - `super_crawl_fetch`, `super_crawl_fetch_batch`, `super_crawl_comments`
+1. **If `super-crawl` MCP tools are connected (17 tools)**, prefer them directly:
+   - `super_crawl_fetch`, `super_crawl_thread`, `super_crawl_fetch_batch`, `super_crawl_comments`
    - `super_crawl_search`, `super_crawl_research`
    - `super_crawl_profile`, `super_crawl_osint`
    - `super_crawl_watchlist_manage`, `super_crawl_watchlist_run`
@@ -19,8 +19,16 @@ Use `/super-crawl` whenever you need public posts, short videos, comments, timel
 2. **Via CLI (local or zero-install `uvx` on Muse Online / cloud sandboxes)**:
 
 ```bash
-# Auto-detect URL (26 platforms: X, TikTok, Threads, Instagram, Substack, Medium, LinkedIn, Bilibili, HuggingFace, Dev.to, SO, Lobsters, Lemmy, PyPI/npm, GitHub, Wikipedia, Web + Wayback)
+# Auto-detect URL (26 platforms: X, TikTok, Threads, Instagram carousel/reel, Substack, Medium, LinkedIn, Bilibili, HuggingFace, Dev.to, SO, Lobsters, Lemmy, PyPI/npm, GitHub, Wikipedia, Web + Wayback)
 super-crawl fetch "<url>" --format markdown
+
+# Full X thread, long-form Note Tweet, or X Article reconstruction (no browser/login, with code-block splicing & t.co expansion)
+super-crawl thread "https://x.com/<user>/status/<id>" --format markdown
+super-crawl fetch "https://x.com/<user>/status/<id>" --thread --include-replies --format json
+
+# Check or sync tracked upstream knowledge repos (e.g. nyanshiba/muse-tan)
+super-crawl-upstreams --check
+super-crawl-upstreams --sync
 
 # Public timelines & profiles without login
 super-crawl profile x <handle> --limit 15 --max-pages 2 --format markdown

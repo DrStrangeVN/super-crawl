@@ -3,7 +3,7 @@
 Automated ledger tracking upstream repositories whose connectors, skills, or scraping
 patterns have been adapted into `super-crawl`.
 
-- Last synced: `2026-12-06T07:44:45.953047+00:00`
+- Last synced: `2026-12-06T08:04:34.430259+00:00`
 - Check command: `super-crawl-upstreams --check` (or `python3 scripts/sync_upstreams.py --check`)
 - Sync command: `super-crawl-upstreams --sync` (or `bash scripts/update.sh --sync-upstreams`)
 

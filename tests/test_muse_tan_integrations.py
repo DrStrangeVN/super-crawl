@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -305,9 +306,10 @@ async def test_instagram_carousel_and_og_image_fallback(tmp_path: Path) -> None:
 
 async def test_cli_thread_help_and_mcp_registration() -> None:
     runner = CliRunner()
-    res = runner.invoke(app, ["thread", "--help"])
+    res = runner.invoke(app, ["thread", "--help"], env={"NO_COLOR": "1", "TERM": "dumb"})
     assert res.exit_code == 0
-    assert "--include-replies" in res.stdout
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", res.stdout)
+    assert "--include-replies" in plain
 
     tools = await mcp.list_tools()
     assert "super_crawl_thread" in {t.name for t in tools}

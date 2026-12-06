@@ -1154,10 +1154,13 @@ def test_v042_generic_tiktok_caption_marked_partial() -> None:
     assert item.tags == []
 
 
-async def test_v042_gnews_http429_reports_rate_limited_not_no_results(tmp_path: Path) -> None:
+async def test_v042_gnews_http429_reports_rate_limited_not_no_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def rate_limited_http(url: str, **_: Any) -> HttpResponse:
         return HttpResponse(status_code=429, url=url, headers={}, text="Too Many Requests")
 
+    monkeypatch.setattr("super_crawl.adapters.search.ddg_search", AsyncMock(return_value=[]))
     ctx = _make_ctx(tmp_path, http=_FakeHttp(rate_limited_http), tiktok_search_backend="web")
     res = await search_tiktok(ctx, "macOS tips", limit=3)
     assert res.ok is False

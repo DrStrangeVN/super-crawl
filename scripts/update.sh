@@ -7,9 +7,17 @@ UPSTREAM_MODE="check"
 
 for arg in "$@"; do
   case "$arg" in
-    --sync-upstreams) UPSTREAM_MODE="sync" ;;
+    --sync|--sync-upstreams) UPSTREAM_MODE="sync" ;;
     --check-upstreams) UPSTREAM_MODE="check" ;;
     --skip-upstreams) UPSTREAM_MODE="skip" ;;
+    -h|--help)
+      echo "Usage: super-crawl-update [--sync|--sync-upstreams|--check-upstreams|--skip-upstreams]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown flag: $arg" >&2
+      exit 1
+      ;;
   esac
 done
 

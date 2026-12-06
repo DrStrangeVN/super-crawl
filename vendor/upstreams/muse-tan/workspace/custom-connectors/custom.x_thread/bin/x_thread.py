@@ -251,8 +251,9 @@ MEDIA_MAX_BYTES = 20 * 1024 * 1024
 
 class Syndication:
     def fetch(self, post_id: str):
-        """Return the tweet JSON dict, {'__status': ...} for HTTP errors,
-        or None for transport/parse failures."""
+        """Return the tweet JSON dict, {'__status': ...} for HTTP errors
+        and for tombstones (with 'tombstone_text'), or None for
+        transport/parse failures."""
         path = f"/tweet-result?id={post_id}&lang=en&token=0"
         try:
             status, _headers, body = SYND_CLIENT.get(
@@ -274,6 +275,9 @@ class Syndication:
             data = json.loads(text)
         except Exception:
             return None
+        if isinstance(data, dict) and data.get("__typename") == "TweetTombstone":
+            inner = (data.get("tombstone") or {}).get("text") or {}
+            return {"__status": "tombstone", "tombstone_text": inner.get("text")}
         if (
             not isinstance(data, dict)
             or not isinstance(data.get("id_str"), str)
@@ -284,6 +288,48 @@ class Syndication:
 
 
 SYND = Syndication()
+
+
+def classify_failure(j) -> dict:
+    """Map a failed Syndication.fetch result to a machine-readable reason.
+
+    The kinds name what was observed, not a guessed cause: an HTTP
+    status, an empty body, a transport/parse failure, or a tombstone
+    (the endpoint's own unavailable marker, whose text — when it
+    carries one — is the endpoint's own statement of the reason).
+    """
+    if j is None:
+        return {"kind": "transport_error"}
+    status = j.get("__status")
+    if isinstance(status, int):
+        return {"kind": f"http_{status}", "status": status}
+    if status == "tombstone":
+        return {"kind": "tombstone", "detail": j.get("tombstone_text")}
+    if status == "empty":
+        return {"kind": "empty_response"}
+    return {"kind": "transport_error"}
+
+
+def failure_suffix(failure: dict) -> str:
+    kind = failure.get("kind")
+    if kind == "tombstone":
+        detail = failure.get("detail")
+        if detail:
+            return f" (reason: tombstone — {detail})"
+        return " (reason: tombstone — no reason given)"
+    if kind and kind.startswith("http_"):
+        return f" (reason: http {failure.get('status')})"
+    if kind == "empty_response":
+        return " (reason: empty response)"
+    return " (reason: transport error)"
+
+
+class Unavailable(Exception):
+    """The start post could not be fetched; carries classify_failure()."""
+
+    def __init__(self, failure):
+        super().__init__("start post unavailable")
+        self.failure = failure
 
 
 def fetch_page(post_id: str, author: str) -> str:
@@ -509,6 +555,69 @@ def _extract_json_array(text: str, start: int):
     return None
 
 
+def _tolerant_unescape(s: str) -> str:
+    """Unescape one JSON-string layer, tolerating JS-only escapes (\\x3C
+    and friends) that strict json.loads rejects: unknown escapes keep a
+    literal backslash so the inner JSON still parses."""
+    out = []
+    simple = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            n = s[i + 1]
+            if n in simple:
+                out.append(simple[n])
+                i += 2
+                continue
+            if n == "u":
+                hp = s[i + 2 : i + 6]
+                if len(hp) == 4 and all(ch in "0123456789abcdefABCDEF" for ch in hp):
+                    out.append(chr(int(hp, 16)))
+                    i += 6
+                    continue
+            out.append("\\\\")
+            out.append(n)
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _article_blocks_escaped(page_html: str):
+    """Fallback blocks extraction on the raw (still-escaped) page HTML.
+    The naive unescape in article_full_text corrupts articles whose text
+    carries JS-only escapes such as \\x3C, so bracket-match the array in
+    escaped form (\\" toggles string state) and unescape tolerantly."""
+    m = re.search(r'\\"blocks\\":\[', page_html)
+    if not m:
+        return None
+    start = m.end() - 1
+    depth = 0
+    in_str = False
+    i = start
+    while i < len(page_html):
+        c = page_html[i]
+        if c == "\\":
+            if i + 1 < len(page_html) and page_html[i + 1] == '"':
+                in_str = not in_str
+            i += 2
+            continue
+        if not in_str:
+            if c == "[":
+                depth += 1
+            elif c == "]":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(_tolerant_unescape(page_html[start : i + 1]))
+                    except Exception:
+                        return None
+        i += 1
+    return None
+
+
 def article_code_blocks(page_html: str) -> list:
     """Code blocks in an article render as x-article-code divs in the page
     HTML, outside content_state. Extract their plain text in order."""
@@ -539,6 +648,8 @@ def article_full_text(html: str, title, preview):
     if start < 0:
         return None
     blocks = _extract_json_array(un, start)
+    if not blocks:
+        blocks = _article_blocks_escaped(html)
     if not blocks:
         return None
     parts = []  # ("text", str) or ("atomic", None) placeholders, in order
@@ -642,11 +753,13 @@ def build(start_id: str) -> Thread:
         j = SYND.fetch(cur)
         if not j or "__status" in j:
             t.excluded += 1
+            if cur == start_id and not t.posts:
+                raise Unavailable(classify_failure(j))
             break
         t.posts.append(to_tweet(j))
         cur = t.posts[-1]["parent"]
     if not t.posts:
-        raise LookupError("start post unavailable")
+        raise Unavailable({"kind": "transport_error"})
     t.posts.sort(key=lambda p: id_cmp_key(p["id"]))
     dlog(f"up-walk: start={start_id} posts={len(t.posts)} root={t.posts[0]['id']}")
 
@@ -677,7 +790,12 @@ def build(start_id: str) -> Thread:
             cands = candidates_in(html, known, newest)
             if cands:
                 break
-            dlog(f"thin page for {newest} len={len(html)} attempt={attempt}")
+            if html:
+                # Cached HTML cannot change between attempts. For the thin-page
+                # specimen, fresh fetches at +5 s and +15 s also found no candidates.
+                dlog(f"thin page for {newest} len={len(html)} attempt={attempt}, settling")
+                break
+            dlog(f"empty page for {newest} attempt={attempt}")
             time.sleep(1.5 * (attempt + 1))
         if not cands:
             break
@@ -1028,7 +1146,10 @@ def main(argv=None) -> int:
                 return 4
             raise
         if not j or "__status" in j:
-            print(f"error: post {start_id} unavailable via syndication", file=sys.stderr)
+            failure = classify_failure(j)
+            if args.json:
+                print(json.dumps({"start_id": start_id, "error": failure}, ensure_ascii=False, indent=2))
+            print(f"error: post {start_id} unavailable via syndication{failure_suffix(failure)}", file=sys.stderr)
             return 3
         p = to_tweet(j)
         media_notes = []
@@ -1069,8 +1190,10 @@ def main(argv=None) -> int:
 
     try:
         t = build(start_id)
-    except LookupError:
-        print(f"error: start post {start_id} unavailable via syndication", file=sys.stderr)
+    except Unavailable as e:
+        if args.json:
+            print(json.dumps({"start_id": start_id, "error": e.failure}, ensure_ascii=False, indent=2))
+        print(f"error: start post {start_id} unavailable via syndication{failure_suffix(e.failure)}", file=sys.stderr)
         return 3
     except Exception as e:
         if DIRECT_NETWORK:

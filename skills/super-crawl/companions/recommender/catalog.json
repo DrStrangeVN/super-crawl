@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "playbooks": {
+    "competitor-app-intel": {
+      "name": "Competitor Feature, Pricing & User Complaint Discovery",
+      "file": "SKILL.md"
+    },
+    "social-comments-sentiment": {
+      "name": "Zero-Login Social Comments & Trend Mining (TikTok/X/Threads/Reddit)",
+      "file": "SKILL.md"
+    },
+    "x-thread-article": {
+      "name": "X Thread, Note Tweet & Article Reconstruction",
+      "file": "SKILL.md"
+    },
+    "site-map-crawl-extract": {
+      "name": "Site Map (/llms.txt), Docs Crawl & Structured Extract",
+      "file": "SKILL.md"
+    },
+    "watchlist-osint-archive": {
+      "name": "Watchlists, 22-Platform OSINT & FTS5 Offline Archive",
+      "file": "SKILL.md"
+    }
+  },
+  "archetypes": [
+    {
+      "id": "competitor-feature-discovery",
+      "title": "Competitor Scan, Review Search & Docs Feature Extraction",
+      "primaryPlaybook": "competitor-app-intel",
+      "keywords": ["doi thu", "competitor", "nang cap", "upgrade", "cai thien app", "feature gap", "so sanh doi thu", "phan tich thi truong", "bo sung tinh nang", "review", "research"],
+      "templateRefs": [],
+      "engineRefs": ["SKILL.md"]
+    },
+    {
+      "id": "social-comments-mining",
+      "title": "TikTok / Threads / IG / Reddit Comment & Profile Extraction",
+      "primaryPlaybook": "social-comments-sentiment",
+      "keywords": ["comment", "cao comment", "lay comment", "tiktok", "threads", "instagram", "facebook", "reddit", "youtube", "bilibili"],
+      "templateRefs": [],
+      "engineRefs": ["SKILL.md"]
+    },
+    {
+      "id": "x-thread-reconstruction",
+      "title": "X Thread, Note Tweet & Article Reconstruction",
+      "primaryPlaybook": "x-thread-article",
+      "keywords": ["x.com", "twitter", "x thread", "note tweet", "x article"],
+      "templateRefs": [],
+      "engineRefs": ["SKILL.md"]
+    },
+    {
+      "id": "web-crawl-llms-extract",
+      "title": "Site Mapping (/llms.txt), BFS Crawl & CSS/JSON-LD Extraction",
+      "primaryPlaybook": "site-map-crawl-extract",
+      "keywords": ["crawl", "llms.txt", "sitemap", "extract", "json-ld", "changelog", "docs", "wayback"],
+      "templateRefs": [],
+      "engineRefs": ["SKILL.md"]
+    },
+    {
+      "id": "watchlist-osint-fts",
+      "title": "Account Watchlist, 22-Platform OSINT & FTS5 Archive Search",
+      "primaryPlaybook": "watchlist-osint-archive",
+      "keywords": ["watchlist", "osint", "username", "archive-search", "fts5"],
+      "templateRefs": [],
+      "engineRefs": ["SKILL.md"]
+    }
+  ]
+}

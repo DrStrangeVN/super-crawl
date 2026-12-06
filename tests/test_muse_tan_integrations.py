@@ -321,3 +321,39 @@ def test_sync_upstreams_validate() -> None:
         check=False,
     )
     assert val.returncode == 0, val.stderr
+
+
+def test_x_article_js_escape_fallback() -> None:
+    raw_html = (
+        '\\"content_state\\":{\\"blocks\\":[{\\"type\\":\\"header-one\\",'
+        '\\"text\\":\\"Escape \\x3CTest\\x3E\\"},'
+        '{\\"type\\":\\"unstyled\\",\\"text\\":\\"Body line\\"}]}'
+    )
+    text = extract_article_full_text(raw_html)
+    assert text is not None
+    assert "Escape" in text and "Body line" in text
+
+
+async def test_x_thread_tombstone_reason_recorded(tmp_path: Path) -> None:
+    ctx = _make_ctx(
+        tmp_path,
+        {
+            "https://cdn.syndication.twimg.com/tweet-result?id=2000000000000000099": HttpResponse(
+                status_code=200,
+                url="https://cdn.syndication.twimg.com/tweet-result?id=2000000000000000099",
+                text=json.dumps(
+                    {
+                        "__typename": "TweetTombstone",
+                        "tombstone": {"text": {"text": "This Post is from a suspended account."}},
+                    }
+                ),
+                headers={"content-type": "application/json"},
+            )
+        },
+    )
+    res = await fetch_x_thread(ctx, "https://x.com/user/status/2000000000000000099")
+    assert res.ok is False
+    assert any(
+        "tombstone" in pe.message and "suspended account" in pe.message
+        for pe in res.provider_errors
+    )

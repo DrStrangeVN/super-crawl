@@ -3,7 +3,7 @@
 Automated ledger tracking upstream repositories whose connectors, skills, or scraping
 patterns have been adapted into `super-crawl`.
 
-- Last synced: `2026-12-02T16:17:46.809747+00:00`
+- Last synced: `2026-12-06T07:44:45.953047+00:00`
 - Check command: `super-crawl-upstreams --check` (or `python3 scripts/sync_upstreams.py --check`)
 - Sync command: `super-crawl-upstreams --sync` (or `bash scripts/update.sh --sync-upstreams`)
 
@@ -11,13 +11,13 @@ patterns have been adapted into `super-crawl`.
 
 | ID | Repo | License | Pinned Commit | Commit Date | Integrated Modules |
 |---|---|---|---|---|---|
-| `muse-tan` | [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan) | MIT | `d933b69` | `2026-11-30T01:47:23+09:00` | `src/super_crawl/adapters/x_thread.py`, `src/super_crawl/adapters/x_twitter.py`, `src/super_crawl/adapters/instagram.py` |
+| `muse-tan` | [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan) | MIT | `c550d5c` | `2026-12-04T20:42:42+09:00` | `src/super_crawl/adapters/x_thread.py`, `src/super_crawl/adapters/x_twitter.py`, `src/super_crawl/adapters/instagram.py` |
 
 ## Integrated Features & Newly Discovered Modules
 
-### `muse-tan` (`nyanshiba/muse-tan` @ `d933b69`)
+### `muse-tan` (`nyanshiba/muse-tan` @ `c550d5c`)
 
-- Latest synced commit: `Add ip-trace-table paper: Muse no network shiyou — measured egress for shell, fetch and browser by execution context`
+- Latest synced commit: `x_thread: fold PR #2 verification entry into the CONNECTOR ledger`
 - Mirror directory: `vendor/upstreams/muse-tan/`
 - Integrated capabilities:
   - Browser-free X thread reconstruction (up-walk to root, down-walk candidate probing, ancestor/reply/quote split)

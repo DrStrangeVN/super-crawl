@@ -218,6 +218,65 @@ def _extract_json_array(text: str, start: int) -> list[Any] | None:
     return None
 
 
+def _tolerant_unescape(raw: str) -> str:
+    """Unescape one JSON-string layer while preserving JS-only escapes (e.g. \\x3C)."""
+    out: list[str] = []
+    simple = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        if ch == "\\" and i + 1 < len(raw):
+            nxt = raw[i + 1]
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+                continue
+            if nxt == "u":
+                hp = raw[i + 2 : i + 6]
+                if len(hp) == 4 and all(c in "0123456789abcdefABCDEF" for c in hp):
+                    out.append(chr(int(hp, 16)))
+                    i += 6
+                    continue
+            out.append("\\\\")
+            out.append(nxt)
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _article_blocks_escaped(page_html: str) -> list[Any] | None:
+    """Fallback blocks extraction on raw escaped HTML when JS-only escapes break naive unescaping."""
+    match = re.search(r'\\"blocks\\":\[', page_html)
+    if not match:
+        return None
+    start = match.end() - 1
+    depth = 0
+    in_str = False
+    i = start
+    while i < len(page_html):
+        ch = page_html[i]
+        if ch == "\\":
+            if i + 1 < len(page_html) and page_html[i + 1] == '"':
+                in_str = not in_str
+            i += 2
+            continue
+        if not in_str:
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        parsed = json.loads(_tolerant_unescape(page_html[start : i + 1]))
+                        return parsed if isinstance(parsed, list) else None
+                    except Exception:
+                        return None
+        i += 1
+    return None
+
+
 def extract_article_code_blocks(page_html: str) -> list[str]:
     """Extract plain-text code blocks rendered inside `<div class="x-article-code group...">`."""
     unescaped = page_html.replace('\\"', '"').replace("\\\\", "\\")
@@ -252,6 +311,8 @@ def extract_article_full_text(
     if start < 0:
         return None
     blocks = _extract_json_array(unescaped, start)
+    if not blocks:
+        blocks = _article_blocks_escaped(html)
     if not blocks:
         return None
 
@@ -413,6 +474,17 @@ async def fetch_x_thread(
             )
             if resp.status_code == 200:
                 data = resp.json()
+                if isinstance(data, dict) and data.get("__typename") == "TweetTombstone":
+                    tomb_text = ((data.get("tombstone") or {}).get("text") or {}).get("text")
+                    errors.append(
+                        ProviderError(
+                            provider="cdn_syndication",
+                            code=ErrorCode.NOT_FOUND,
+                            message=f"tombstone for {post_id}: {tomb_text or 'no reason given'}",
+                        )
+                    )
+                    synd_cache[post_id] = None
+                    return None
                 if isinstance(data, dict) and (data.get("id_str") or data.get("text") is not None):
                     synd_cache[post_id] = data
                     return data

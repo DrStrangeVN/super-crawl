@@ -31,3 +31,8 @@ jobs:
 
       - name: Run pytest
         run: uv run pytest -v
+
+      - name: Validate SKILL.md size and recommender
+        run: |
+          test $(wc -c < skills/super-crawl/SKILL.md) -le 8192
+          node scripts/recommend.mjs --self-test

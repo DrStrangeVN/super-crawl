@@ -85,4 +85,10 @@ exec python3 "$REPO_DIR/scripts/sync_upstreams.py" "\$@"
 EOF
 chmod +x "$REAL_HOME/.local/bin/super-crawl-upstreams"
 
+cat >"$REAL_HOME/.local/bin/super-crawl-recommend" <<EOF
+#!/usr/bin/env bash
+exec node "$REPO_DIR/scripts/recommend.mjs" "\$@"
+EOF
+chmod +x "$REAL_HOME/.local/bin/super-crawl-recommend"
+
 echo "Installed super-crawl CLI/MCP, skill links, and helpers into $REAL_HOME/.local/bin"

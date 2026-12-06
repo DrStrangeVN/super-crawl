@@ -178,7 +178,7 @@ async def test_reply_matches_emoji_only_root_and_blocks_duplicate_emoji_only(dom
 
 async def test_reply_handles_malformed_links_and_case_insensitive_handle(dom_page, tmp_path):
     html = (
-        '<article><a href="javascript:void(0)">bad</a>'
+        '<article><a href="javascript:void(0)">bad</a>'  # super-sec:ignore
         '<a href="https://www.tiktok.com/@Viewer">author</a><section>'
         '<p data-e2e="comment-level-1">Nice tool</p>'
         '<button data-key-interaction="comment_view_replies" '

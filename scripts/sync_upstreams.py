@@ -179,6 +179,7 @@ def _write_watch_markdown(manifest: dict[str, Any], lock: dict[str, Any]) -> Non
 
 def cmd_sync() -> int:
     manifest = _load_manifest()
+    prev_lock = _load_lock()
     lock_entries: dict[str, Any] = {}
     VENDOR_ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -252,6 +253,18 @@ def cmd_sync() -> int:
                 f"Synced {uid} ({entry['repo']} @ {short_sha}): "
                 f"{len(copied_files)} mirrored files, {len(untracked)} untracked watch modules"
             )
+
+    unchanged = (
+        prev_lock.get("upstreams") == lock_entries
+        and bool(prev_lock.get("generated_at"))
+        and UPSTREAMS_LOCK.exists()
+        and UPSTREAM_WATCH_MD.exists()
+    )
+    if unchanged:
+        print(
+            "All upstreams unchanged; keeping existing upstreams.lock.json and UPSTREAM-WATCH.md."
+        )
+        return 0
 
     lock = {
         "schema_version": 1,

@@ -29,7 +29,7 @@
       "primaryPlaybook": "competitor-app-intel",
       "keywords": ["doi thu", "competitor", "nang cap", "upgrade", "cai thien app", "feature gap", "so sanh doi thu", "phan tich thi truong", "bo sung tinh nang", "review", "research"],
       "templateRefs": [],
-      "engineRefs": ["SKILL.md"]
+      "engineRefs": []
     },
     {
       "id": "social-comments-mining",
@@ -37,7 +37,7 @@
       "primaryPlaybook": "social-comments-sentiment",
       "keywords": ["comment", "cao comment", "lay comment", "tiktok", "threads", "instagram", "facebook", "reddit", "youtube", "bilibili"],
       "templateRefs": [],
-      "engineRefs": ["SKILL.md"]
+      "engineRefs": []
     },
     {
       "id": "x-thread-reconstruction",
@@ -45,7 +45,7 @@
       "primaryPlaybook": "x-thread-article",
       "keywords": ["x.com", "twitter", "x thread", "note tweet", "x article"],
       "templateRefs": [],
-      "engineRefs": ["SKILL.md"]
+      "engineRefs": []
     },
     {
       "id": "web-crawl-llms-extract",
@@ -53,7 +53,7 @@
       "primaryPlaybook": "site-map-crawl-extract",
       "keywords": ["crawl", "llms.txt", "sitemap", "extract", "json-ld", "changelog", "docs", "wayback"],
       "templateRefs": [],
-      "engineRefs": ["SKILL.md"]
+      "engineRefs": []
     },
     {
       "id": "watchlist-osint-fts",
@@ -61,7 +61,7 @@
       "primaryPlaybook": "watchlist-osint-archive",
       "keywords": ["watchlist", "osint", "username", "archive-search", "fts5"],
       "templateRefs": [],
-      "engineRefs": ["SKILL.md"]
+      "engineRefs": []
     }
   ]
 }

@@ -356,3 +356,65 @@ async def test_google_news_decode_and_locale_detection() -> None:
         ctx, "https://news.google.com/rss/articles/CBMiTestArt?oc=5"
     )
     assert decoded == "https://x.com/superalesha/status/123"
+
+
+async def test_google_news_cjk_locale_and_when_window() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from super_crawl.adapters.gnews import (
+        detect_gnews_locale,
+        google_news_rss_query,
+        has_cjk_chars,
+        since_to_gnews_when,
+    )
+
+    assert has_cjk_chars("0元Ultra 退款") is True
+    assert has_cjk_chars("google ai ultra") is False
+    assert detect_gnews_locale("google ultra thủ thuật") == "vi"
+    assert detect_gnews_locale("0元永久 Google AI Ultra") == "zh-CN"
+    assert detect_gnews_locale("Google ウルトラ 無料") == "ja"
+    assert detect_gnews_locale("구글 울트라 무료") == "ko"
+    assert detect_gnews_locale("Google AI Ultra refund") == "en"
+
+    ref = datetime(2026, 12, 7, 15, 0, tzinfo=UTC)
+    assert since_to_gnews_when(ref - timedelta(hours=12), now=ref) == "2d"
+    assert since_to_gnews_when(ref - timedelta(hours=72), now=ref) == "3d"
+    assert since_to_gnews_when(ref - timedelta(days=7), now=ref) == "7d"
+    assert since_to_gnews_when(ref - timedelta(days=25), now=ref) == "30d"
+    assert since_to_gnews_when(ref - timedelta(days=90), now=ref) is None
+
+    captured_params: dict[str, object] = {}
+    rss_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel>
+      <item>
+        <title>Old tweet</title>
+        <link>https://x.com/old/status/1</link>
+        <pubDate>Tue, 01 Dec 2026 08:00:00 GMT</pubDate>
+      </item>
+      <item>
+        <title>Fresh Ultra tweet</title>
+        <link>https://x.com/new/status/2</link>
+        <pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate>
+      </item>
+    </channel></rss>"""
+
+    @dataclass
+    class _RssHttp:
+        async def get(self, url: str, **kwargs: object) -> HttpResponse:
+            captured_params.update(kwargs.get("params") or {})  # type: ignore[arg-type]
+            return HttpResponse(status_code=200, url=url, text=rss_xml, headers={})
+
+    ctx = AdapterContext(config=OmniConfig(), http=_RssHttp())  # type: ignore[arg-type]
+    items = await google_news_rss_query(
+        ctx,
+        "site:x.com 0元Ultra",
+        limit=5,
+        decode_urls=False,
+        since_dt=datetime(2026, 12, 5, 0, 0, tzinfo=UTC),
+    )
+    assert captured_params["hl"] == "zh-CN"
+    assert captured_params["gl"] == "CN"
+    assert captured_params["ceid"] == "CN:zh-Hans"
+    assert "when:" in str(captured_params["q"])
+    assert len(items) == 1
+    assert items[0].url == "https://x.com/new/status/2"

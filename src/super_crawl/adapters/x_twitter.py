@@ -779,7 +779,7 @@ async def search_x(
     cache: CacheStore | None = None,
 ) -> ScrapeResult:
     """Search X posts with configurable backends, circuit-breaker, FxEmbed hydration, and time filtering."""
-    from super_crawl.adapters.gnews import google_news_rss_query, has_vietnamese_chars
+    from super_crawl.adapters.gnews import detect_gnews_locale, google_news_rss_query
     from super_crawl.adapters.search import ddg_search, searxng_search
     from super_crawl.adapters.x_session import (
         search_x_official_api,
@@ -953,25 +953,32 @@ async def search_x(
 
         # 3b. Google News RSS site:x.com + batchexecute URL decode + FxEmbed/CDN hydration
         if _can_run("gnews_site_x"):
-            gnews_items = await google_news_rss_query(
-                ctx,
-                f"site:x.com {query}",
-                limit=limit,
-                decode_urls=True,
-                platform=Platform.X,
-                strategy="gnews_site_x",
-            )
-            if len(gnews_items) < limit and has_vietnamese_chars(query):
-                en_items = await google_news_rss_query(
+            primary_locale = detect_gnews_locale(query)
+            if primary_locale == "zh-CN":
+                gnews_locales = ["zh-CN", "zh-TW", "en"]
+            elif primary_locale in ("vi", "ja", "ko"):
+                gnews_locales = [primary_locale, "en"]
+            else:
+                gnews_locales = ["en"]
+
+            gnews_items: list[IntelItem] = []
+            for loc in gnews_locales:
+                remaining = limit - len(gnews_items)
+                if remaining <= 0:
+                    break
+                batch = await google_news_rss_query(
                     ctx,
                     f"site:x.com {query}",
-                    limit=limit - len(gnews_items),
+                    limit=remaining,
                     decode_urls=True,
                     platform=Platform.X,
                     strategy="gnews_site_x",
-                    locale="en",
+                    locale=loc,
+                    since_dt=since_dt,
+                    until_dt=until_dt,
                 )
-                gnews_items = _dedup_x_items(gnews_items + en_items)
+                if batch:
+                    gnews_items = _dedup_x_items(gnews_items + batch)
 
             if gnews_items:
                 sem = asyncio.Semaphore(4)
@@ -995,19 +1002,21 @@ async def search_x(
                     return idx, item
 
                 hydrate_tasks = [
-                    _hydrate(idx, item) for idx, item in enumerate(gnews_items[: min(limit, 6)])
+                    _hydrate(idx, item) for idx, item in enumerate(gnews_items[: min(limit, 10)])
                 ]
                 if hydrate_tasks:
                     for idx, item in await asyncio.gather(*hydrate_tasks):
                         gnews_items[idx] = item
 
-                if cache is not None:
-                    cache.record_provider_success("gnews_site_x")
-                return _finalize(
+                cand_res = _finalize(
                     gnews_items,
                     "gnews_site_x+fxembed" if hydrated_any else "gnews_site_x",
                     coverage="global",
                 )
+                if cand_res.ok:
+                    if cache is not None:
+                        cache.record_provider_success("gnews_site_x")
+                    return cand_res
             saw_clean_empty = True
 
         # 3c. Nitter / XCancel RSS mirror pool (with circuit-breaker)

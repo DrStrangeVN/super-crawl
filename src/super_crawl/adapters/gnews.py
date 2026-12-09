@@ -4,18 +4,33 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import urllib.parse
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 import feedparser
 
 from super_crawl.adapters.base import AdapterContext, strip_html
 from super_crawl.models import AuthorInfo, ErrorCode, IntelItem, Platform, ProviderError
+from super_crawl.timefilter import parse_item_timestamp
 
 _VIETNAMESE_RE = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]"
 )
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_JAPANESE_KANA_RE = re.compile(r"[\u3040-\u30ff]")
+_KOREAN_RE = re.compile(r"[\uac00-\ud7af]")
+_LOCALE_PARAMS: dict[str, dict[str, str]] = {
+    "vi": {"hl": "vi", "gl": "VN", "ceid": "VN:vi"},
+    "zh-CN": {"hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"},
+    "zh-TW": {"hl": "zh-TW", "gl": "TW", "ceid": "TW:zh-Hant"},
+    "ja": {"hl": "ja", "gl": "JP", "ceid": "JP:ja"},
+    "ko": {"hl": "ko", "gl": "KR", "ceid": "KR:ko"},
+    "en": {"hl": "en-US", "gl": "US", "ceid": "US:en"},
+    "en-US": {"hl": "en-US", "gl": "US", "ceid": "US:en"},
+}
 _SG_RE = re.compile(r'data-n-a-sg="([^"]+)"')
 _TS_RE = re.compile(r'data-n-a-ts="([^"]+)"')
 _GARTURLRES_RE = re.compile(r'"garturlres","(https?://[^"]+)"')
@@ -24,6 +39,49 @@ _GARTURLRES_RE = re.compile(r'"garturlres","(https?://[^"]+)"')
 def has_vietnamese_chars(text: str) -> bool:
     """Return True if text contains Vietnamese diacritics."""
     return bool(_VIETNAMESE_RE.search(text.lower()))
+
+
+def has_cjk_chars(text: str) -> bool:
+    """Return True if text contains CJK ideographs, Japanese kana, or Korean Hangul."""
+    return bool(
+        _CJK_RE.search(text) or _JAPANESE_KANA_RE.search(text) or _KOREAN_RE.search(text)
+    )
+
+
+def detect_gnews_locale(query: str) -> str:
+    """Detect the best Google News RSS locale key for a search query."""
+    if has_vietnamese_chars(query):
+        return "vi"
+    if _JAPANESE_KANA_RE.search(query):
+        return "ja"
+    if _KOREAN_RE.search(query):
+        return "ko"
+    if _CJK_RE.search(query):
+        return "zh-CN"
+    return "en"
+
+
+def since_to_gnews_when(
+    since_dt: datetime | None,
+    *,
+    now: datetime | None = None,
+) -> str | None:
+    """Translate a UTC lower-bound timestamp into a Google News RSS ``when:`` window."""
+    if since_dt is None:
+        return None
+    ref = now.astimezone(UTC) if now else datetime.now(UTC)
+    delta_hours = max(1, math.ceil((ref - since_dt.astimezone(UTC)).total_seconds() / 3600))
+    if delta_hours <= 24:
+        return "2d"
+    if delta_hours <= 72:
+        return "3d"
+    if delta_hours <= 168:
+        return "7d"
+    if delta_hours <= 336:
+        return "14d"
+    if delta_hours <= 720:
+        return "30d"
+    return None
 
 
 def is_google_news_article_url(url: str) -> bool:
@@ -142,14 +200,21 @@ async def google_news_rss_query(
     platform: Platform = Platform.RSS,
     strategy: str = "google_news_rss",
     locale: str | None = None,
+    when: str | None = None,
+    since_dt: datetime | None = None,
+    until_dt: datetime | None = None,
     errors_out: list[ProviderError] | None = None,
 ) -> list[IntelItem]:
-    """Query Google News RSS search with locale auto-detection and optional URL decoding."""
-    use_vi = locale == "vi" or (locale is None and has_vietnamese_chars(query))
-    if use_vi:
-        params = {"q": query, "hl": "vi", "gl": "VN", "ceid": "VN:vi"}
-    else:
-        params = {"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"}
+    """Query Google News RSS search with locale auto-detection, time hints, and URL decoding."""
+    resolved_locale = locale or detect_gnews_locale(query)
+    locale_cfg = _LOCALE_PARAMS.get(resolved_locale, _LOCALE_PARAMS["en"])
+    effective_when = when or since_to_gnews_when(since_dt)
+    effective_query = (
+        f"{query} when:{effective_when}"
+        if effective_when and "when:" not in query.lower()
+        else query
+    )
+    params = {"q": effective_query, **locale_cfg}
 
     try:
         resp = await ctx.http.get(
@@ -174,7 +239,21 @@ async def google_news_rss_query(
                 )
             return []
         feed = feedparser.parse(resp.text)
-        entries = list(feed.entries[:limit])
+        raw_entries = list(feed.entries)
+        if since_dt is not None or until_dt is not None:
+            in_window = []
+            for e in raw_entries:
+                ts = parse_item_timestamp(str(e.get("published") or ""))
+                if ts is None:
+                    continue
+                if since_dt is not None and ts < since_dt:
+                    continue
+                if until_dt is not None and ts > until_dt:
+                    continue
+                in_window.append(e)
+            entries = in_window[:limit]
+        else:
+            entries = raw_entries[:limit]
         if not entries:
             return []
 

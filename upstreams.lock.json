@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T01:37:12.777403+00:00",
+  "generated_at": "2026-12-19T01:43:32.587759+00:00",
   "upstreams": {
     "muse-tan": {
       "repo": "nyanshiba/muse-tan",
       "branch": "main",
-      "commit_sha": "63a8ecb9f27744f6505d9bd49edf796dcf0e9e50",
-      "short_sha": "63a8ecb",
-      "commit_date": "2026-12-07T16:17:53+09:00",
-      "commit_subject": "Paper: Muse App IPA declaration diff (new results section) and continued-processing notes in the conclusion",
+      "commit_sha": "100f170f9c0f7190e95204998853ee4cdf323dd2",
+      "short_sha": "100f170",
+      "commit_date": "2026-12-19T09:09:12+09:00",
+      "commit_subject": "x_thread: CONNECTOR direct-network note \u2014 distinguish SWG inspection from the permission gate",
       "mirrored_files": [
         "workspace/custom-connectors/custom.x_thread/CONNECTOR.md",
         "workspace/custom-connectors/custom.x_thread/bin/x_thread.py",

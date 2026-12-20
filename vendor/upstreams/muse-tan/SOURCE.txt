@@ -1,6 +1,6 @@
 repo: nyanshiba/muse-tan
 url: https://github.com/nyanshiba/muse-tan
 branch: main
-commit: 100f170f9c0f7190e95204998853ee4cdf323dd2
-commit_date: 2026-12-19T09:09:12+09:00
+commit: 98348c3136da0296fd9b3fa1f0f48c645de4dd3c
+commit_date: 2026-12-19T20:51:44+09:00
 license: MIT

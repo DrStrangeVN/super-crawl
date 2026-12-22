@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T01:40:02.379533+00:00",
+  "generated_at": "2026-12-22T01:39:12.072175+00:00",
   "upstreams": {
     "muse-tan": {
       "repo": "nyanshiba/muse-tan",
       "branch": "main",
-      "commit_sha": "98348c3136da0296fd9b3fa1f0f48c645de4dd3c",
-      "short_sha": "98348c3",
-      "commit_date": "2026-12-19T20:51:44+09:00",
-      "commit_subject": "x_thread: port PR #3 hardening items; record signed-syndication fallback; fix timing figures",
+      "commit_sha": "52619956593c0ad99b9024ac7f564bed973b4528",
+      "short_sha": "5261995",
+      "commit_date": "2026-12-22T02:36:09+09:00",
+      "commit_subject": "Routing tree: Chrome extension route confirmed as node",
       "mirrored_files": [
         "workspace/custom-connectors/custom.x_thread/CONNECTOR.md",
         "workspace/custom-connectors/custom.x_thread/bin/x_thread.py",
